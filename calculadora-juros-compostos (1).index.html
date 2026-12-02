@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de juros compostos - Técnico em Administração</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ee;color:#152e26;font:16px/1.55 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:clamp(18px,5vw,54px)}h1{font:700 clamp(2rem,5vw,3.6rem)/1.05 Georgia,serif;margin:0}h2{margin-top:0}p{margin:.6rem 0 1.2rem}.layout{display:grid;grid-template-columns:1fr 1.65fr;gap:20px;align-items:start}.panel{background:#fff;border:1px solid #d7e1d7;border-radius:18px;padding:22px;margin-bottom:20px}label{display:block;font-weight:650;margin-bottom:12px}input{display:block;border:1px solid #9daea3;border-radius:8px;width:100%;padding:9px;font:inherit;margin-top:4px}button{font:inherit;font-weight:700;border-radius:8px;padding:9px 14px;background:#18533d;color:white;border:0;cursor:pointer}button+button{background:#e4eee5;color:#18533d;margin-top:8px}.totais{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px}.totais div{padding:10px;background:#edf4ed;border-radius:9px}.totais strong{display:block;overflow-wrap:anywhere}.chart{width:100%;height:240px;margin-top:16px}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.88rem}.legend span:before{content:'';display:inline-block;width:12px;height:4px;margin-right:6px;vertical-align:middle;background:#18533d}.legend span+span:before{background:#a46120}summary{cursor:pointer;font-weight:700}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:right;padding:7px 4px;border-bottom:1px solid #dde5dc}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}small{display:block;margin-top:14px}@media(max-width:720px){.layout{grid-template-columns:1fr;gap:0}}
+</style>
+<main>
+<header><h1>Calculadora de juros compostos - Técnico em Administração</h1><p>Simule quanto um valor inicial e aportes mensais podem acumular ao longo do tempo.</p></header>
+<div class="layout">
+<form class="panel" id="simulacao">
+<h2>Dados da simulação</h2>
+<label>Valor inicial (R$)<input name="inicial" type="number" min="0" max="1000000000" step="0.01" value="0" required></label>
+<label>Aporte mensal (R$)<input name="aporte" type="number" min="0" max="1000000000" step="0.01" value="500" required></label>
+<label>Taxa efetiva anual (%)<input name="taxa" type="number" min="0" max="100" step="0.01" value="8" required></label>
+<label>Prazo (anos)<input name="anos" type="number" min="1" max="50" step="1" value="25" required></label>
+<button type="submit">Calcular</button>
+<button type="reset">Restaurar exemplo</button>
+<small>A taxa anual é convertida na taxa mensal equivalente. Os aportes entram no fim de cada mês. A simulação usa taxa constante e desconsidera impostos, taxas administrativas e inflação.</small>
+</form>
+<section class="panel" aria-labelledby="resultado">
+<h2 id="resultado">Resultado da simulação</h2>
+<div class="totais" aria-live="polite">
+<div>Saldo final<strong id="saldo"></strong></div>
+<div>Total investido<strong id="investido"></strong></div>
+<div>Juros acumulados<strong id="juros"></strong></div>
+</div>
+<canvas class="chart" id="grafico" role="img" aria-label="Gráfico do saldo e do total investido por ano. Os mesmos dados estão na tabela abaixo."></canvas>
+<div class="legend"><span>Saldo acumulado</span><span>Total investido</span></div>
+<details><summary>Ver valores por ano</summary><div class="scroll"><table>
+<thead><tr><th scope="col">Ano</th><th scope="col">Investido</th><th scope="col">Saldo</th><th scope="col">Juros</th></tr></thead>
+<tbody id="tabela"></tbody></table></div></details>
+</section>
+</div>
+<section class="panel"><h2>Experimente em aula</h2><p>Comece com o exemplo de R$ 500 por mês durante 25 anos. Compare o resultado a 8% ao ano com o resultado a 0%. Depois, volte a 8% e reduza o prazo para 15 anos. Quanto do saldo veio dos aportes e quanto veio dos juros em cada cenário?</p></section>
+</main>
+<script>
+'use strict';
+const dinheiro = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+const compacto = new Intl.NumberFormat('pt-BR', {notation:'compact', maximumFractionDigits:1});
+const form = document.querySelector('#simulacao');
+const canvas = document.querySelector('#grafico');
+
+function projetar(inicial, aporte, taxaAnual, anos) {
+  const taxaMensal = Math.expm1(Math.log1p(taxaAnual / 100) / 12);
+  let saldo = inicial;
+  const pontos = [{ano:0, saldo, investido:inicial}];
+  for (let ano = 1; ano <= anos; ano++) {
+    for (let mes = 0; mes < 12; mes++) {
+      saldo = saldo * (1 + taxaMensal) + aporte;
+    }
+    pontos.push({ano, saldo, investido:inicial + ano * 12 * aporte});
+  }
+  return pontos;
+}
+
+function desenhar(pontos) {
+  const {width, height} = canvas.getBoundingClientRect();
+  const escala = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * escala);
+  canvas.height = Math.round(height * escala);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(escala, escala);
+  const ultimo = pontos.at(-1);
+  const maximo = Math.max(1, ultimo.saldo);
+  const esquerda = 58, direita = width - 18, topo = 14, base = height - 30;
+  const x = ano => esquerda + (direita - esquerda) * ano / ultimo.ano;
+  const y = valor => base - (base - topo) * valor / maximo;
+  ctx.font = '12px system-ui';
+  ctx.fillStyle = '#385347';
+  ctx.strokeStyle = '#d7e1d7';
+  ctx.lineWidth = 1;
+  for (let passo = 0; passo <= 4; passo++) {
+    const valor = maximo * passo / 4;
+    ctx.beginPath();
+    ctx.moveTo(esquerda, y(valor));
+    ctx.lineTo(direita, y(valor));
+    ctx.stroke();
+    ctx.fillText(compacto.format(valor), 2, y(valor) + 4);
+  }
+  ctx.fillText('0', esquerda, height - 10);
+  ctx.textAlign = 'right';
+  ctx.fillText(ultimo.ano + ' anos', direita, height - 10);
+  for (const [campo, cor, tracos] of [
+    ['saldo', '#18533d', []],
+    ['investido', '#a46120', [5, 4]]
+  ]) {
+    ctx.beginPath();
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash(tracos);
+    for (const [indice, ponto] of pontos.entries()) {
+      if (indice === 0) ctx.moveTo(x(ponto.ano), y(ponto[campo]));
+      else ctx.lineTo(x(ponto.ano), y(ponto[campo]));
+    }
+    ctx.stroke();
+  }
+}
+
+let pontos;
+function atualizar() {
+  const dados = new FormData(form);
+  pontos = projetar(...['inicial', 'aporte', 'taxa', 'anos'].map(nome => Number(dados.get(nome))));
+  const {saldo, investido} = pontos.at(-1);
+  document.querySelector('#saldo').textContent = dinheiro.format(saldo);
+  document.querySelector('#investido').textContent = dinheiro.format(investido);
+  document.querySelector('#juros').textContent = dinheiro.format(saldo - investido);
+  document.querySelector('#tabela').innerHTML = pontos.map(ponto =>
+    '<tr><td>' + ponto.ano + '</td>' +
+    [ponto.investido, ponto.saldo, ponto.saldo - ponto.investido]
+      .map(valor => '<td>' + dinheiro.format(valor) + '</td>').join('') + '</tr>'
+  ).join('');
+  desenhar(pontos);
+}
+form.addEventListener('submit', evento => {
+  evento.preventDefault();
+  atualizar();
+});
+form.addEventListener('reset', () => requestAnimationFrame(atualizar));
+window.addEventListener('resize', () => desenhar(pontos));
+atualizar();
+</script>
+</html>
