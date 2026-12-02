@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de autogestão financeira - Técnico em Administração</title>
+<style>
+#ponte{font-size:1.2rem;font-weight:650}summary{cursor:pointer}
+:root{color-scheme:light;--ink:#17322d;--muted:#47615a;--green:#175443;--line:#d6e2da;--paper:#f3f5ee}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:clamp(16px,4vw,48px)}
+header{background:#143f34;color:white;padding:clamp(20px,5vw,44px);border-radius:20px;margin-bottom:20px}
+header p{max-width:68ch;margin-bottom:0}.course{font-size:.9rem;font-weight:650;color:#d4e8d2;margin:0 0 8px}
+h1{font:700 clamp(2rem,6vw,3.8rem)/1.04 Georgia,serif;margin:0}h2,h3{line-height:1.2;margin:0 0 12px}
+section,aside{background:white;border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,26px);margin-bottom:16px}
+.columns{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+label{display:block;font-weight:600}input[type=number]{display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #859c90;border-radius:7px;font:inherit;color:inherit}
+table{width:100%;border-collapse:collapse}th,td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right}th:first-child{text-align:left}
+.expenses td,.expenses thead th{width:28%}.expenses thead th:first-child{width:auto}.expenses input{text-align:right;margin:0}
+button,.link{display:inline-block;background:var(--green);color:#fff;border:0;border-radius:7px;padding:8px 12px;font:inherit;font-weight:650;cursor:pointer}
+button.secondary{background:#e5eee6;color:var(--ink)}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.note,small{color:var(--muted)}.balance{background:#e9f2e9;padding:13px;border-radius:9px;margin-top:12px}.negative{color:#972d25}.positive{color:#175443}.balance strong{font-size:1.35rem;display:block}
+dt{font-weight:600}dd{margin:0 0 8px}a{color:var(--green)}li+li{margin-top:6px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}[hidden]{display:none!important}
+@media(max-width:760px){.columns{grid-template-columns:1fr}}
+@media(max-width:460px){.fields{grid-template-columns:1fr}.expenses{font-size:.84rem}.expenses input{padding:6px 3px}th,td{padding:6px 2px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="course">Feira de Ciências · Técnico em Administração</p>
+<h1>Simulador de autogestão financeira</h1>
+<p>Rafaela recebe R$ 3.200 líquidos por mês e termina o mês no vermelho. Monte um plano que cubra as necessidades básicas, mantenha a dívida em dia e abra espaço para formar uma reserva.</p>
+</header>
+<section aria-labelledby="votacao">
+<h2 id="votacao">O público decide</h2>
+<p>Antes de mudar os valores, façam uma votação. Qual decisão Rafaela deveria testar primeiro?</p>
+<div class="actions">
+<button class="secondary" type="button" id="cortar">Reduzir gastos em R$ 290</button>
+<button class="secondary" type="button" id="testar-proposta">Testar a renegociação</button>
+<button class="secondary" type="button" id="reiniciar">Recomeçar a demonstração</button>
+</div>
+<small>O corte ajusta lazer e assinaturas para R$ 120 e compras e refeições fora para R$ 100. Vocês também podem digitar outros valores na tabela. As duas decisões podem ser combinadas.</small>
+</section>
+<form id="simulador">
+<div class="columns">
+<div>
+<section aria-labelledby="orcamento">
+<h2 id="orcamento">Orçamento mensal</h2>
+<p class="note">Valores em reais. Edite os gastos no plano do grupo.</p>
+<table class="expenses">
+<thead><tr><th scope="col">Despesa</th><th scope="col">Original</th><th scope="col">Seu plano</th></tr></thead>
+<tbody id="gastos"></tbody>
+</table>
+
+</section>
+<section aria-labelledby="divida">
+<h2 id="divida">Dívida e renegociação</h2>
+<p>Rafaela ainda deve <strong>8 parcelas de R$ 600</strong>. A proposta fictícia troca todas elas por 12 parcelas de R$ 450, sem entrada.</p>
+<label><input type="checkbox" id="renegociar"> Aplicar a proposta de renegociação</label>
+<fieldset id="proposta" hidden disabled style="border:0;padding:0;margin:12px 0 0">
+<legend class="visually-hidden">Detalhes da proposta</legend>
+<div class="fields">
+<label>Nova parcela (R$)<input id="parcela" type="number" min="0.01" max="1000000" step="0.01" value="450" required></label>
+<label>Nº de parcelas<input id="meses" type="number" min="1" max="120" step="1" value="12" required></label>
+<label>Entrada (R$)<input id="entrada" type="number" min="0" max="1000000" step="0.01" value="0" required></label>
+</div>
+</fieldset>
+<small>A primeira parcela e a entrada, se houver, saem do orçamento do primeiro mês. Os valores informados já incluem os encargos da proposta.</small>
+</section>
+</div>
+<aside aria-labelledby="resultado">
+<h2 id="resultado">Comparação dos cenários</h2>
+<div id="saidas" aria-live="polite" aria-atomic="true">
+<table>
+<thead><tr><th scope="col">Por mês</th><th scope="col">Original</th><th scope="col">Plano</th></tr></thead>
+<tbody>
+<tr><th scope="row">Renda líquida</th><td id="renda-original"></td><td id="renda-plano"></td></tr>
+<tr><th scope="row">Gastos sem dívida</th><td id="gastos-original"></td><td id="gastos-plano"></td></tr>
+<tr><th scope="row">Parcela da dívida</th><td id="parcela-original"></td><td id="parcela-plano"></td></tr>
+<tr><th scope="row">Saldo com parcela</th><td id="saldo-original"></td><td id="saldo-plano"></td></tr>
+</tbody>
+</table>
+<div class="balance">Saldo no primeiro mês<strong id="primeiro-mes"></strong><small id="nota-entrada"></small></div>
+<div class="balance">Saldo mensal após quitar a dívida<strong id="apos-divida"></strong></div>
+<h3 style="margin-top:20px">Custo da dívida</h3>
+<dl>
+<dt>Total a pagar no contrato atual</dt><dd id="total-original"></dd>
+<dt>Total a pagar no seu plano</dt><dd id="total-plano"></dd>
+<dt>Diferença no valor total</dt><dd id="diferenca"></dd>
+<dt>Prazo de quitação no seu plano</dt><dd id="prazo"></dd>
+</dl>
+</div>
+<p id="erro" class="negative" role="status" hidden>Verifique os campos preenchidos. Use valores dentro dos limites indicados.</p>
+</aside>
+</div>
+</form>
+<section>
+<h2>Da sobra do orçamento ao investimento</h2>
+<p id="ponte" class="balance" aria-live="polite"></p>
+<p>Se houver sobra, o público escolhe quanto dela poderia ser reservado sem comprometer as despesas do mês. O grupo de investimentos usa esse valor como <strong>aporte mensal</strong> na demonstração.</p>
+<a class="link" href="https://brunosilvaadm00-crypto.github.io/calculadora-juros-compostos/" target="_blank" rel="noopener">Abrir calculadora de juros compostos (nova aba)</a>
+</section>
+<section>
+<details>
+<summary><strong>Roteiro dos apresentadores · 6 a 8 minutos</strong></summary>
+<ol>
+<li><strong>Expliquem a autogestão.</strong> Registrar a renda e os gastos, priorizar o essencial, planejar o pagamento das dívidas e revisar o orçamento todo mês.</li>
+<li><strong>Mostrem o caso inicial.</strong> Peçam ao público que encontre o déficit mensal e sugira uma mudança concreta.</li>
+<li><strong>Votem e simulem.</strong> Testem cada decisão isoladamente, recomeçando entre os testes. Depois, combinem as duas ou digitem uma alternativa sugerida pelo público.</li>
+<li><strong>Comparem os resultados.</strong> O primeiro mês fecha? A parcela cabe? Quanto a dívida passa a custar no total? Se ainda houver déficit, peçam outro ajuste ao público.</li>
+<li><strong>Passem a palavra.</strong> “Com este plano, sobram ___ por mês enquanto Rafaela paga a dívida. Quanto vocês separariam para a reserva? Agora o segundo grupo vai mostrar como um aporte escolhido por vocês pode evoluir.”</li>
+</ol>
+</details>
+</section>
+</main>
+<script>
+'use strict';
+const renda = 320000;
+const dividaOriginal = {parcela:60000, meses:8, entrada:0};
+const despesas = [
+  ['Moradia', 950], ['Alimentação', 720], ['Contas da casa', 310],
+  ['Transporte', 300], ['Saúde', 140], ['Lazer e assinaturas', 280],
+  ['Compras e refeições fora', 230]
+];
+const moeda = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+const reais = centavos => moeda.format(centavos / 100);
+const centavos = campo => Math.round(campo.valueAsNumber * 100);
+const id = nome => document.getElementById(nome);
+const form = id('simulador');
+const totalGastosOriginal = despesas.reduce((total, [, valor]) => total + valor * 100, 0);
+
+function calcular(gastos, divida) {
+  const saldo = renda - gastos - divida.parcela;
+  return {
+    saldo,
+    primeiroMes: saldo - divida.entrada,
+    aposDivida: renda - gastos,
+    totalDivida: divida.parcela * divida.meses + divida.entrada
+  };
+}
+
+id('gastos').innerHTML = despesas.map(([nome, valor], indice) =>
+  '<tr><th scope="row">' + nome + '</th><td>' + reais(valor * 100) +
+  '</td><td><input type="number" class="gasto" aria-label="' + nome +
+  ' no plano, em reais" id="gasto-' + indice +
+  '" min="0" max="1000000" step="0.01" value="' + valor + '" required></td></tr>'
+).join('');
+const camposGastos = Array.from(form.querySelectorAll('.gasto'));
+const original = calcular(totalGastosOriginal, dividaOriginal);
+
+function exibir(nome, valor, destacar = false) {
+  const campo = id(nome);
+  campo.textContent = reais(valor);
+  if (destacar) campo.className = valor < 0 ? 'negative' : 'positive';
+}
+
+function atualizar() {
+  const renegociar = id('renegociar').checked;
+  id('proposta').hidden = !renegociar;
+  id('proposta').disabled = !renegociar;
+  const valido = form.checkValidity();
+  id('erro').hidden = valido;
+  id('saidas').hidden = !valido;
+  if (!valido) {
+    id('ponte').textContent = 'Revise os valores do orçamento para calcular a sobra.';
+    return;
+  }
+
+  const divida = renegociar ? {
+    parcela: centavos(id('parcela')),
+    meses: id('meses').valueAsNumber,
+    entrada: centavos(id('entrada'))
+  } : dividaOriginal;
+  const gastos = camposGastos.reduce((soma, campo) => soma + centavos(campo), 0);
+  const plano = calcular(gastos, divida);
+  const sobra = Math.min(plano.saldo, plano.primeiroMes);
+  id('ponte').textContent = sobra > 0
+    ? 'O plano deixa pelo menos ' + reais(sobra) + ' por mês durante a dívida, já considerando a entrada.'
+    : 'Ainda não há sobra recorrente desde o primeiro mês. Ajustem o plano antes de simular um aporte.';
+  exibir('renda-original', renda);
+  exibir('renda-plano', renda);
+  exibir('gastos-original', totalGastosOriginal);
+  exibir('gastos-plano', gastos);
+  exibir('parcela-original', dividaOriginal.parcela);
+  exibir('parcela-plano', divida.parcela);
+  exibir('saldo-original', original.saldo, true);
+  exibir('saldo-plano', plano.saldo, true);
+  exibir('primeiro-mes', plano.primeiroMes, true);
+  id('nota-entrada').textContent = 'Entrada no primeiro mês: ' + reais(divida.entrada);
+  exibir('apos-divida', plano.aposDivida, true);
+  exibir('total-original', original.totalDivida);
+  exibir('total-plano', plano.totalDivida);
+  const diferenca = plano.totalDivida - original.totalDivida;
+  id('diferenca').textContent = diferenca === 0 ? 'Mesmo valor' :
+    reais(Math.abs(diferenca)) + (diferenca > 0 ? ' a mais' : ' a menos');
+  id('prazo').textContent = divida.meses + (divida.meses === 1 ? ' mês' : ' meses');
+}
+
+id('cortar').addEventListener('click', () => {
+  id('gasto-5').value = '120';
+  id('gasto-6').value = '100';
+  atualizar();
+});
+id('testar-proposta').addEventListener('click', () => {
+  id('renegociar').checked = true;
+  atualizar();
+});
+id('reiniciar').addEventListener('click', () => form.reset());
+form.addEventListener('input', atualizar);
+form.addEventListener('submit', evento => evento.preventDefault());
+form.addEventListener('reset', () => requestAnimationFrame(atualizar));
+atualizar();
+</script>
+</body>
+</html>
